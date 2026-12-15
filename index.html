@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flor de te amo</title>
+<meta name="claude:search" content="Una flor 3D rosada hecha con la frase te amo en muchos idiomas. Se gira con el dedo, se acerca pellizcando. La cámara también se mueve sola.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#07040a;color:#ffe3ec;font:14px system-ui,sans-serif}
+canvas{display:block;touch-action:none}
+#info{position:fixed;left:16px;top:16px;pointer-events:none}
+#info b{display:block;font-size:26px}#info span{color:#e58aa8;font-size:12px}
+</style>
+</head>
+<body>
+<div id="info"><span>frases</span><b id="n">0</b><span>idiomas</span><b id="l">0</b></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const F=["Te amo","I love you","Je t'aime","Ti amo","Eu te amo","Ich liebe dich","Ik hou van jou","Jag älskar dig","Jeg elsker dig","Minä rakastan sinua","Ég elska þig","T'estimo","Maite zaitut","Kocham cię","Miluji tě","Szeretlek","Te iubesc","Volim te","Обичам те","Я тебя люблю","Я тебе кохаю","Σ' αγαπώ","Seni seviyorum","Mi amas vin","愛してる","我爱你","사랑해","Anh yêu em","Aku cinta kamu","Mahal kita","Nakupenda","أحبك","אני אוהב אותך","मैं तुमसे प्यार करता हूँ","ฉันรักคุณ","Rohayhu","Munakuyki","Aloha au iā ʻoe"];
+const R=THREE, ren=new R.WebGLRenderer({antialias:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(ren.domElement);
+const scene=new R.Scene(), cam=new R.PerspectiveCamera(45,1,.05,100), flor=new R.Group();scene.add(flor);
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+let k=0,total=0;
+function textura(color,fondo,punta,llena){
+  const c=document.createElement('canvas');c.width=c.height=1024;const g=c.getContext('2d');
+  g.beginPath();
+  if(llena)g.rect(0,0,1024,1024);
+  else if(punta){g.moveTo(512,1024);g.bezierCurveTo(-60,720,-10,130,300,20);g.quadraticCurveTo(430,0,512,70);g.quadraticCurveTo(594,0,724,20);g.bezierCurveTo(1034,130,1084,720,512,1024);}
+  else{g.moveTo(512,1024);g.quadraticCurveTo(-120,520,512,0);g.quadraticCurveTo(1144,520,512,1024);}
+  g.clip();g.fillStyle=fondo;g.fillRect(0,0,1024,1024);
+  g.font='600 25px Georgia,serif';g.textBaseline='middle';
+  for(let y=12;y<1024;y+=27){let x=-rnd()*150;while(x<1024){const t=F[k++%F.length];g.fillStyle=color[Math.floor(rnd()*color.length)];g.fillText(t,x,y);x+=g.measureText(t).width+14;total++;}}
+  const t=new R.CanvasTexture(c);t.anisotropy=ren.capabilities.getMaxAnisotropy();return t;
+}
+const mat=t=>new R.MeshBasicMaterial({map:t,side:R.DoubleSide,transparent:true,alphaTest:.04,depthWrite:true});
+function petalo(largo,ancho,a0,a1,copa){
+  const g=new R.PlaneGeometry(1,1,18,24),p=g.attributes.position,uv=g.attributes.uv;
+  for(let i=0;i<p.count;i++){
+    const u=uv.getX(i)-.5,v=uv.getY(i);
+    let r=0,y=0;const N=12;
+    for(let j=0;j<N;j++){const s=v*(j+.5)/N,a=a0+(a1-a0)*s*s;r+=Math.cos(a)*largo*v/N;y+=Math.sin(a)*largo*v/N;}
+    p.setXYZ(i,u*ancho,y+copa*u*u*4*Math.sin(Math.PI*Math.min(v,.9))+.02*Math.sin(u*22)*v*v,r);
+  }
+  return g;
+}
+const tonos=[['#ffd9e6','#ffb3cb'],['#ffc2d6','#ff8fb3'],['#ff9fbf','#ffe0ea']];
+const fondos=['rgba(150,30,75,.62)','rgba(185,55,100,.58)','rgba(205,85,125,.55)'];
+const capas=[[6,.75,.55,1.45,1.55,.30],[7,1.15,.9,1.2,1.0,.28],[8,1.55,1.2,.95,.55,.24],[9,1.95,1.4,.75,.55,.24],[10,2.3,1.5,.5,.2,.22]];
+const petalos=[];
+capas.forEach(([n,L,W,a0,a1,copa],c)=>{
+  const texs=[0,1,2].map(i=>textura(tonos[(c+i)%3],fondos[Math.min(2,(c+i)%3)],true));
+  for(let i=0;i<n;i++){
+    const m=new R.Mesh(petalo(L,W,a0,a1,copa),mat(texs[i%3]));
+    const eje=new R.Group();eje.rotation.y=i/n*Math.PI*2+c*.45;eje.add(m);flor.add(eje);
+    m.position.y=-c*.045;petalos.push([m,c]);
+  }
+});
+const verde=textura(['#c8ffd9','#7fe0a0'],'rgba(20,100,55,.75)',false);
+const curva=new R.CatmullRomCurve3([new R.Vector3(0,0,0),new R.Vector3(.12,-1.5,.05),new R.Vector3(-.08,-2.8,0),new R.Vector3(0,-4,0)]);
+const tv=textura(['#c8ffd9','#7fe0a0'],'rgb(22,92,52)',false,true);tv.wrapS=tv.wrapT=R.RepeatWrapping;tv.repeat.set(3,1);
+flor.add(new R.Mesh(new R.TubeGeometry(curva,60,.09,12),mat(tv)));
+[[-1.9,0],[-2.7,2.6]].forEach(([y,a])=>{const e=new R.Group();const q=curva.getPoint(-y/4);e.position.set(q.x,y,q.z);e.rotation.y=a;e.add(new R.Mesh(petalo(1.6,.8,.55,-.25,.12),mat(verde)));flor.add(e);});
+const cen=[],ge=new R.SphereGeometry(.035,8,6),mc=new R.MeshBasicMaterial({color:'#ffd36b'});
+for(let i=0;i<70;i++){const m=new R.Mesh(ge,mc),r=.22*Math.sqrt(i/70),a=i*2.4;m.position.set(r*Math.cos(a),.12+.22*(1-r/.22)+rnd()*.05,r*Math.sin(a));flor.add(m);}
+const pts=[];for(let i=0;i<500;i++)pts.push((rnd()-.5)*24,(rnd()-.5)*24,(rnd()-.5)*24);
+const est=new R.BufferGeometry();est.setAttribute('position',new R.Float32BufferAttribute(pts,3));
+scene.add(new R.Points(est,new R.PointsMaterial({color:'#ffb3cb',size:.035,transparent:true,opacity:.7})));
+
+let t0=performance.now(),manual=false,yaw=0,pitch=.6,dist=8,ult=t0;
+const dedos=new Map(),el=ren.domElement;
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);dedos.set(e.pointerId,[e.clientX,e.clientY]);manual=true;};
+el.onpointerup=el.onpointercancel=e=>dedos.delete(e.pointerId);
+const sep=()=>{const [a,b]=[...dedos.values()];return Math.hypot(a[0]-b[0],a[1]-b[1]);};
+const zoom=d=>dist=Math.max(1.3,Math.min(16,d));
+el.onpointermove=e=>{const p=dedos.get(e.pointerId);if(!p)return;const antes=dedos.size==2?sep():0,dx=e.clientX-p[0],dy=e.clientY-p[1];dedos.set(e.pointerId,[e.clientX,e.clientY]);
+  if(dedos.size==2)zoom(dist*antes/Math.max(1,sep()));else{yaw-=dx*.008;pitch=Math.max(-.3,Math.min(1.45,pitch+dy*.006));}};
+el.onwheel=e=>{manual=true;zoom(dist*(1+e.deltaY*.001));};
+const ajusta=()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();};
+onresize=ajusta;ajusta();
+const suave=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+const claves=[[0,7,.35],[6,8,.65],[11,2.4,.95],[16,3,.75],[22,8.5,.7],[30,7,.45]];
+function cuadro(now){
+  requestAnimationFrame(cuadro);const s=(now-t0)/1000,dt=Math.min(.05,(now-ult)/1000);ult=now;
+  if(!manual){const u=s%30;let i=0;while(u>claves[i+1][0])i++;const a=claves[i],b=claves[i+1],q=suave((u-a[0])/(b[0]-a[0]));
+    dist=a[1]+(b[1]-a[1])*q;pitch=a[2]+(b[2]-a[2])*q;yaw+=dt*.25;}
+  petalos.forEach(([m,c])=>{const q=suave((s-(4-c)*.45)/3.5);m.rotation.x=-(1-q)*(.5+c*.2);m.scale.setScalar(.3+.7*q);});
+  const lejos=cam.aspect<1?Math.min(1.9,.95/cam.aspect):1,d=dist*(dist>4?lejos:1);
+  cam.position.set(d*Math.cos(pitch)*Math.sin(yaw),d*Math.sin(pitch),d*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(0,dist>4?-.5:.2,0);
+  const q=suave(s/5);document.getElementById('n').textContent=Math.round(total*q).toLocaleString('es');document.getElementById('l').textContent=Math.round(F.length*q);
+  ren.render(scene,cam);
+}
+requestAnimationFrame(cuadro);
+</script>
+</body>
+</html>
